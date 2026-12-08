@@ -108,8 +108,33 @@ How to read the ordering columns:
 The directed tests each target one area, so their coverage is partial by design.
 `pcie_full_test` runs every sequence back to back and closes all four coverage groups in one run.
 
-Mutation testing (16 injected bugs) runs in the [mutation-testing workflow](.github/workflows/mutation.yml).
-The table is in [results/mutation.md](results/mutation.md).
+### Mutation testing: 16/16 injected bugs caught
+
+From the [mutation-testing workflow](.github/workflows/mutation.yml) on GitHub Actions. Each bug is
+injected into a copy of the RTL, the testbench is rebuilt, and the tests run until one fails.
+
+| # | injected bug | caught by |
+|---|---|---|
+| 0 | completion passes an older posted TLP (ordering) | `ORDER` in pcie_full_test |
+| 1 | completions not split on the 64 B RCB | `SB` in pcie_full_test |
+| 2 | byte-enable rules not checked | `ORDER` in pcie_full_test |
+| 3 | 4 KB boundary crossing not checked | `ORDER` in pcie_full_test |
+| 4 | length/payload mismatch not checked | `SB` in pcie_full_test |
+| 5 | Max Payload Size not enforced | `ORDER` in pcie_full_test |
+| 6 | Cfg/IO field rules not checked | `ORDER` in pcie_full_test |
+| 7 | undefined Type decoded as a memory request | `ORDER` in pcie_full_test |
+| 8 | poisoned memory write committed | `ORDER` in pcie_full_test |
+| 9 | Memory Space Enable ignored | `SB` in pcie_full_test |
+| 10 | Bus Master Enable ignored for MSI | `SB` in pcie_full_test |
+| 11 | Lower Address ignores the first byte enable | `SB` in pcie_full_test |
+| 12 | Byte Count not decremented across split completions | `SB` in pcie_full_test |
+| 13 | memory write ignores byte enables | `SB` in pcie_full_test |
+| 14 | completer ID not captured from CfgWr0 | `SB` in pcie_full_test |
+| 15 | UR read completed with status SC | `SB` in pcie_full_test |
+
+`ORDER` firing first for a missing-check bug is expected. When the DUT fails to flag a bad TLP, the
+model's predicted ERR_FATAL or ERR_NONFATAL message never appears. The next completion then looks as if it
+overtook that posted TLP, so the ordering checker reports it before the end-of-test counter check does.
 
 ### Spec rules covered
 
