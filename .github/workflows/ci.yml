@@ -1,0 +1,46 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf flex bison help2man libfl-dev ccache
+      - name: Cache Verilator
+        id: cache-verilator
+        uses: actions/cache@v4
+        with:
+          path: ~/verilator
+          key: verilator-v5.054-${{ runner.os }}-1
+      - name: Build Verilator v5.054
+        if: steps.cache-verilator.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v5.054 https://github.com/verilator/verilator /tmp/verilator
+          cd /tmp/verilator && autoconf && ./configure --prefix=$HOME/verilator
+          make -j$(nproc) && make install
+      - run: echo "$HOME/verilator/bin" >> $GITHUB_PATH
+      - name: Cache UVM
+        uses: actions/cache@v4
+        with:
+          path: third_party/uvm
+          key: uvm-5d72b66
+      - name: Lint RTL
+        run: make lint
+      - name: Build UVM testbench
+        run: make sim JOBS=$(nproc)
+      - name: Regression (7 tests x 3 seeds)
+        run: make regress SEEDS=3 JOBS=$(nproc)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression
+          path: |
+            build/regress/*.log
+            results/regression.md
